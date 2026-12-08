@@ -46,9 +46,9 @@ router.post('/register', async (req, res, next) => {
         });
 
 
-        res.status(201).json{{
+        res.status(201).json({
             message:"Registration  succesfull. plesae login"
-        }}
+        })
 
     }catch(error){
          if(error.code===11000){
@@ -59,3 +59,95 @@ router.post('/register', async (req, res, next) => {
         next(error);
     }
 })
+
+router.post('/login',async(req,res,next)=>{
+     try{
+        const {username,password}=req.body;
+        if(typeof username !=='string' || typeof password !=='string'){
+            return res.status(400).json({
+                message:"Username and password required"
+            })
+
+        }
+        const user=await User.findOne({
+            username:username.trimEnd()
+        }).select('+password');
+
+        if(!user){
+            return res.status(401).json({
+                message:"Invalid username or pawword "
+            })
+        }
+
+        const isMaatch=await bcrypt.compare(password,user.password);
+        if(!Match){
+             return res.status(401).json({
+                message:"Invalid username or password"
+
+             })
+        }
+
+        req.session.regenerate((error)=>{
+            if(error){
+                return nerxt(error)
+
+            }
+
+            req.session.userId=user._id.tostring();
+            req.session.save((error)=>{
+                if(error){
+                    return next (error)
+
+                }
+                res.json({
+                    message:"Login succesful",
+                    username:user.username
+
+                })
+            })
+        })
+     }catch(error){
+        next(error)
+     }
+})
+
+router.get ('/getUseer',async(req,res,next)=>{
+    try{
+        if(!req.session.userId){
+            return res.status(401).json({
+                message:"Please Login"
+            })
+        }
+
+        const user= await User.findById(req.session.userId);
+        if(!user){
+            return res.status(401).json({
+                mssage:"User not found "
+            })
+        }
+        res.json({
+            username:user.username
+        })
+    }catch(error){
+        next(error)
+
+    }
+})
+
+router.post('/logout',(req,res,next)=>{
+  req.session.destroy((error)=>{
+    if(error){
+        return next(error)
+    }
+    res.clearCookie('connect.said',{
+        httpOnly:true,
+        sameSite:'lax',
+        path:'/'
+    })
+    res.json({
+       message:"Logged out succesfully" 
+    })
+  })
+    })
+
+    export default router;
